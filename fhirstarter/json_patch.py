@@ -16,7 +16,7 @@ class JSONPatchOperation(BaseModel):
     op: Literal["add", "remove", "replace", "move", "copy", "test"]
     from_: str | None = Field(default=None, alias="from")
     path: str
-    value: Any | None
+    value: Any | None = None
 
     model_config = {
         "extra": "forbid",
@@ -106,7 +106,7 @@ def convert_json_patch(json_patch: JSONPatch) -> list[dict[str, Any]]:
         {
             key.replace("from_", "from"): value
             for key, value in op.model_dump().items()
-            if value
+            if value is not None
         }
         for op in json_patch
     ]
