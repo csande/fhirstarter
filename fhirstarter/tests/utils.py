@@ -5,7 +5,7 @@ from typing import Any
 from urllib.parse import urlparse
 from uuid import uuid4
 
-import orjson
+import meteorjson
 from funcy import omit
 from requests.models import Response
 
@@ -43,7 +43,7 @@ def id_from_location_header(response: Response) -> str:
 
 def json_dumps_pretty(value: Any) -> str:
     """Dump the value to JSON in pretty format."""
-    return orjson.dumps(value, option=orjson.OPT_INDENT_2).decode()
+    return meteorjson.dumps(value, option=meteorjson.OPT_INDENT_2).decode()
 
 
 def make_request(

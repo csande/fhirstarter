@@ -2,7 +2,7 @@
 
 from typing import Any
 
-import orjson
+import meteorjson
 import pytest
 
 from ..utils import (
@@ -385,7 +385,7 @@ def test_format_response_prunes_empty_elements() -> None:
     patient = Patient(**{"name": [{"family": "Baggins"}], "communication": []})
 
     response = format_response(patient, status_code=200)
-    body = orjson.loads(response.body)
+    body = meteorjson.loads(response.body)
 
     assert "communication" not in body
     assert body == {"resourceType": "Patient", "name": [{"family": "Baggins"}]}
