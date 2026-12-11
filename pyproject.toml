@@ -1,6 +1,6 @@
 [project]
 name = "fhirstarter"
-version = "5.0.0"
+version = "5.0.1"
 description = "An ASGI FHIR API framework built on top of FastAPI and FHIR Resources"
 readme = "README.md"
 requires-python = ">=3.11,<3.15"
