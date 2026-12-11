@@ -16,7 +16,7 @@ class JSONPatchOperation(BaseModel):
     op: Literal["add", "remove", "replace", "move", "copy", "test"]
     from_: str | None = Field(default=None, alias="from")
     path: str
-    value: Any | None
+    value: Any | None = None
 
     model_config = {
         "extra": "forbid",
@@ -56,12 +56,14 @@ class JSONPatchOperation(BaseModel):
         self._check_optional_field(
             field="from",
             value=self.from_,
+            present="from_" in self.model_fields_set,
             ops=("move", "copy"),
             errors=errors,
         )
         self._check_optional_field(
             field="value",
             value=self.value,
+            present="value" in self.model_fields_set,
             ops=("add", "replace", "test"),
             errors=errors,
         )
@@ -75,21 +77,22 @@ class JSONPatchOperation(BaseModel):
         self,
         field: str,
         value: Any,
+        present: bool,
         ops: Iterable[str],
         errors: MutableSequence[InitErrorDetails],
     ) -> None:
         """
         Check optional fields.
 
-        Give a field name, value, and list of ops:
-        * If the value is not None, make sure it's allowed
-        * If the value is None, make sure it's not required
+        Give a field name, value, whether the field was provided, and list of ops:
+        * If the field was provided (even as null), make sure it's allowed
+        * If the field was not provided, make sure it's not required
         """
-        if value is not None and self.op not in ops:
+        if present and self.op not in ops:
             errors.append(
                 InitErrorDetails(type="extra_forbidden", loc=(field,), input=value)
             )
-        if value is None and self.op in ops:
+        if not present and self.op in ops:
             errors.append(InitErrorDetails(type="missing", loc=(field,), input=value))
 
 
@@ -100,13 +103,7 @@ def convert_json_patch(json_patch: JSONPatch) -> list[dict[str, Any]]:
     """
     Convert the JSON Patch object to a list of dicts.
 
-    This method will also rename the "from_" key in the operation dictionaries to "from".
+    Fields are converted as provided, including null values, and the "from_" key is renamed to
+    "from".
     """
-    return [
-        {
-            key.replace("from_", "from"): value
-            for key, value in op.model_dump().items()
-            if value
-        }
-        for op in json_patch
-    ]
+    return [op.model_dump(by_alias=True, exclude_unset=True) for op in json_patch]
