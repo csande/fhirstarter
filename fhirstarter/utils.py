@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, Literal
 
-import orjson
+import meteorjson
 from fastapi import Request
 from fastapi.responses import Response
 
@@ -301,14 +301,14 @@ def format_response(
 
         if format_parameters.pretty:
             return Response(
-                content=orjson.dumps(data, option=orjson.OPT_INDENT_2),
+                content=meteorjson.dumps(data, option=meteorjson.OPT_INDENT_2),
                 status_code=status_code or status.HTTP_200_OK,
                 media_type=format_parameters.format,
             )
         else:
             if status_code:
                 return Response(
-                    content=orjson.dumps(data),
+                    content=meteorjson.dumps(data),
                     status_code=status_code,
                     media_type=format_parameters.format,
                 )
@@ -318,7 +318,7 @@ def format_response(
                 )
 
                 return Response(
-                    content=orjson.dumps(data),
+                    content=meteorjson.dumps(data),
                     media_type=format_parameters.format,
                 )
     else:
