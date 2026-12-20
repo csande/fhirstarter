@@ -16,7 +16,7 @@ class JSONPatchOperation(BaseModel):
     op: Literal["add", "remove", "replace", "move", "copy", "test"]
     from_: str | None = Field(default=None, alias="from")
     path: str
-    value: Any | None
+    value: Any | None = None
 
     model_config = {
         "extra": "forbid",
@@ -53,44 +53,41 @@ class JSONPatchOperation(BaseModel):
         """
         errors: list[InitErrorDetails] = []
 
-        self._check_optional_field(
-            field="from",
-            value=self.from_,
-            ops=("move", "copy"),
-            errors=errors,
-        )
-        self._check_optional_field(
-            field="value",
-            value=self.value,
-            ops=("add", "replace", "test"),
-            errors=errors,
-        )
+        for field, alias, required_by in (
+            ("from_", "from", ("move", "copy")),
+            ("value", "value", ("add", "replace", "test")),
+        ):
+            self._check_extra_field(field, alias, required_by, errors)
+            self._check_missing_field(field, alias, required_by, errors)
 
         if errors:
             raise ValidationError.from_exception_data(title="", line_errors=errors)
 
         return self
 
-    def _check_optional_field(
+    def _check_extra_field(
         self,
         field: str,
-        value: Any,
-        ops: Iterable[str],
+        alias: str,
+        required_by: Iterable[str],
         errors: MutableSequence[InitErrorDetails],
     ) -> None:
-        """
-        Check optional fields.
-
-        Give a field name, value, and list of ops:
-        * If the value is not None, make sure it's allowed
-        * If the value is None, make sure it's not required
-        """
-        if value is not None and self.op not in ops:
+        if field in self.model_fields_set and self.op not in required_by:
             errors.append(
-                InitErrorDetails(type="extra_forbidden", loc=(field,), input=value)
+                InitErrorDetails(
+                    type="extra_forbidden", loc=(alias,), input=getattr(self, field)
+                )
             )
-        if value is None and self.op in ops:
-            errors.append(InitErrorDetails(type="missing", loc=(field,), input=value))
+
+    def _check_missing_field(
+        self,
+        field: str,
+        alias: str,
+        required_by: Iterable[str],
+        errors: MutableSequence[InitErrorDetails],
+    ) -> None:
+        if field not in self.model_fields_set and self.op in required_by:
+            errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
 
 
 JSONPatch = list[JSONPatchOperation]
@@ -100,13 +97,7 @@ def convert_json_patch(json_patch: JSONPatch) -> list[dict[str, Any]]:
     """
     Convert the JSON Patch object to a list of dicts.
 
-    This method will also rename the "from_" key in the operation dictionaries to "from".
+    Fields are converted as provided, including null values, and the "from_" key is renamed to
+    "from".
     """
-    return [
-        {
-            key.replace("from_", "from"): value
-            for key, value in op.model_dump().items()
-            if value
-        }
-        for op in json_patch
-    ]
+    return [op.model_dump(by_alias=True, exclude_unset=True) for op in json_patch]
