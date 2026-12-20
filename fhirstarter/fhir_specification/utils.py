@@ -4,7 +4,7 @@ import os
 import zipfile
 from copy import deepcopy
 
-import orjson
+import meteorjson
 
 try:
     from functools import cache
@@ -49,7 +49,7 @@ def is_resource_type(resource_type: str) -> bool:
 def _load_resources_list() -> set[str]:
     """Load the list of resources from the JSON file."""
     with open(FHIR_DIR / "resource_types.json") as file_:
-        return orjson.loads(file_.read())
+        return meteorjson.loads(file_.read())
 
 
 @cache
@@ -58,7 +58,7 @@ def load_examples(
 ) -> dict[str, dict[str, str | dict[str, Any]]]:
     """Return the examples for a specific resource type."""
     with zipfile.ZipFile(FHIR_DIR / "examples.zip") as file_:
-        return orjson.loads(file_.read(f"{resource_type.lower()}.json"))
+        return meteorjson.loads(file_.read(f"{resource_type.lower()}.json"))
 
 
 def create_bundle_example(resource_example: Mapping[str, Any]) -> dict[str, Any]:
@@ -113,10 +113,10 @@ def make_operation_outcome_example(
 def load_search_parameters() -> dict[str, Any]:
     """Load the search parameters file."""
     with zipfile.ZipFile(FHIR_DIR / "search-parameters.zip") as file_:
-        return orjson.loads(file_.read("search-parameters.json"))
+        return meteorjson.loads(file_.read("search-parameters.json"))
 
 
 def load_extra_search_parameters() -> dict[str, dict[str, str | bool]]:
     """Load the extra search parameters file."""
     with open(FHIR_DIR / "extra-search-parameters.json") as file_:
-        return orjson.loads(file_.read())
+        return meteorjson.loads(file_.read())

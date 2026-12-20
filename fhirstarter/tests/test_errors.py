@@ -3,7 +3,7 @@
 from collections.abc import Callable, Coroutine, Mapping
 from typing import Any, cast
 
-import orjson
+import meteorjson
 import pytest
 from fastapi import HTTPException
 
@@ -125,7 +125,7 @@ def test_validation_error(
     Test FHIR create interaction that produces 400 bad request error due to a validation failure.
     """
     if isinstance(request_body, Mapping):
-        request_body = orjson.dumps(request_body).decode()
+        request_body = meteorjson.dumps(request_body).decode()
 
     create_response = client.post(
         "/Patient",
