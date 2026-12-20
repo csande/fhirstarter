@@ -235,6 +235,63 @@ def test_patch(client: TestClient, patient_id: str) -> None:
     client.patch(f"/Patient/{patient_id}", json=content)
 
 
+def test_patch_falsy_value_and_remove(client: TestClient, patient_id: str) -> None:
+    """Test FHIR patch interaction with a falsy value and a remove operation."""
+    add_response = client.patch(
+        f"/Patient/{patient_id}",
+        json=[{"op": "add", "path": "/active", "value": False}],
+    )
+    assert_expected_response(add_response, status.HTTP_200_OK)
+
+    read_response = client.get(f"/Patient/{patient_id}")
+    assert_expected_response(
+        read_response,
+        status.HTTP_200_OK,
+        content={**resource(patient_id), "active": False},
+    )
+
+    remove_response = client.patch(
+        f"/Patient/{patient_id}",
+        json=[{"op": "remove", "path": "/active"}],
+    )
+    assert_expected_response(remove_response, status.HTTP_200_OK)
+
+    read_response = client.get(f"/Patient/{patient_id}")
+    assert_expected_response(
+        read_response, status.HTTP_200_OK, content=resource(patient_id)
+    )
+
+
+def test_patch_copy_move_and_test(client: TestClient, patient_id: str) -> None:
+    """Apply copy, move, and test operations through the FHIR patch route."""
+    patch_response = client.patch(
+        f"/Patient/{patient_id}",
+        json=[
+            {"op": "copy", "from": "/name/0/given/0", "path": "/name/0/given/1"},
+            {"op": "replace", "path": "/name/0/given/1", "value": "Frodo"},
+            {"op": "move", "from": "/name/0/given/1", "path": "/name/0/given/0"},
+            {"op": "test", "path": "/name/0/given/1", "value": "Bilbo"},
+        ],
+    )
+    assert_expected_response(patch_response, status.HTTP_200_OK)
+
+    read_response = client.get(f"/Patient/{patient_id}")
+    assert_expected_response(
+        read_response,
+        status.HTTP_200_OK,
+        content={
+            **resource(patient_id),
+            "name": [{"family": "Baggins", "given": ["Frodo", "Bilbo"]}],
+        },
+    )
+
+    restore_response = client.patch(
+        f"/Patient/{patient_id}",
+        json=[{"op": "remove", "path": "/name/0/given/0"}],
+    )
+    assert_expected_response(restore_response, status.HTTP_200_OK)
+
+
 def test_patch_not_found(client: TestClient) -> None:
     """Test FHIR patch interaction that produces a 404 not found error."""
     id_ = generate_fhir_resource_id()
