@@ -16,7 +16,7 @@ class JSONPatchOperation(BaseModel):
     op: Literal["add", "remove", "replace", "move", "copy", "test"]
     from_: str | None = Field(default=None, alias="from")
     path: str
-    value: Any | None = None
+    value: Any = None
 
     model_config = {
         "extra": "forbid",
