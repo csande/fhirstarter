@@ -53,26 +53,26 @@ class JSONPatchOperation(BaseModel):
         """
         errors: list[InitErrorDetails] = []
 
-        self._ensure_required_field_presence(
+        self._check_required_field_presence(
             field="from_",
             alias="from",
             required_by_ops={"copy", "move"},
             errors=errors,
         )
-        self._ensure_required_field_presence(
+        self._check_required_field_presence(
             field="value",
             alias="from",
             required_by_ops={"add", "replace", "test"},
             errors=errors,
         )
 
-        self._ensure_forbidden_field_absence(
+        self._check_forbidden_field_absence(
             field="from_",
             alias="from",
             forbidden_by_ops={"add", "remove", "replace", "test"},
             errors=errors,
         )
-        self._ensure_forbidden_field_absence(
+        self._check_forbidden_field_absence(
             field="value",
             alias="value",
             forbidden_by_ops={"copy", "move", "remove"},
@@ -84,7 +84,7 @@ class JSONPatchOperation(BaseModel):
 
         return self
 
-    def _ensure_required_field_presence(
+    def _check_required_field_presence(
         self,
         field: str,
         alias: str,
@@ -95,7 +95,7 @@ class JSONPatchOperation(BaseModel):
         if field not in self.model_fields_set and self.op in required_by_ops:
             errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
 
-    def _ensure_forbidden_field_absence(
+    def _check_forbidden_field_absence(
         self,
         field: str,
         alias: str,
