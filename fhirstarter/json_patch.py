@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable, MutableSequence
+from collections.abc import Iterable, MutableSequence, Container
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
@@ -53,41 +53,62 @@ class JSONPatchOperation(BaseModel):
         """
         errors: list[InitErrorDetails] = []
 
-        for field, alias, required_by in (
-            ("from_", "from", ("move", "copy")),
-            ("value", "value", ("add", "replace", "test")),
-        ):
-            self._check_extra_field(field, alias, required_by, errors)
-            self._check_missing_field(field, alias, required_by, errors)
+        self._ensure_required_field_presence(
+            field="from_",
+            alias="from",
+            required_by_ops={'copy', 'move'},
+            errors=errors,
+        )
+        self._ensure_required_field_presence(
+            field="value",
+            alias="from",
+            required_by_ops={'add', 'replace', 'test'},
+            errors=errors
+        )
+
+        self._ensure_forbidden_field_absence(
+            "from_",
+            alias='from',
+            forbidden_by_ops={'add', 'replace', 'test'},
+            errors=errors,
+        )
+        self._ensure_forbidden_field_absence(
+            "value",
+            alias='value',
+            forbidden_by_ops={'copy', 'move'},
+            errors=errors,
+        )
 
         if errors:
             raise ValidationError.from_exception_data(title="", line_errors=errors)
 
         return self
 
-    def _check_extra_field(
+    def _ensure_required_field_presence(
         self,
         field: str,
         alias: str,
-        required_by: Iterable[str],
+        required_by_ops: Container[str],
         errors: MutableSequence[InitErrorDetails],
     ) -> None:
-        if field in self.model_fields_set and self.op not in required_by:
+        """Ensure that a required field is present."""
+        if field not in self.model_fields_set and self.op in required_by_ops:
+            errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
+
+    def _ensure_forbidden_field_absence(
+        self,
+        field: str,
+        alias: str,
+        forbidden_by_ops: Container[str],
+        errors: MutableSequence[InitErrorDetails],
+    ) -> None:
+        """Ensure that a forbidden field is absent."""
+        if field in self.model_fields_set and self.op in forbidden_by_ops:
             errors.append(
                 InitErrorDetails(
                     type="extra_forbidden", loc=(alias,), input=getattr(self, field)
                 )
             )
-
-    def _check_missing_field(
-        self,
-        field: str,
-        alias: str,
-        required_by: Iterable[str],
-        errors: MutableSequence[InitErrorDetails],
-    ) -> None:
-        if field not in self.model_fields_set and self.op in required_by:
-            errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
 
 
 JSONPatch = list[JSONPatchOperation]
