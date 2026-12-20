@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable, MutableSequence, Container
+from collections.abc import Container, MutableSequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
@@ -56,26 +56,26 @@ class JSONPatchOperation(BaseModel):
         self._ensure_required_field_presence(
             field="from_",
             alias="from",
-            required_by_ops={'copy', 'move'},
+            required_by_ops={"copy", "move"},
             errors=errors,
         )
         self._ensure_required_field_presence(
             field="value",
             alias="from",
-            required_by_ops={'add', 'replace', 'test'},
-            errors=errors
+            required_by_ops={"add", "replace", "test"},
+            errors=errors,
         )
 
         self._ensure_forbidden_field_absence(
-            "from_",
-            alias='from',
-            forbidden_by_ops={'add', 'remove', 'replace', 'test'},
+            field="from_",
+            alias="from",
+            forbidden_by_ops={"add", "remove", "replace", "test"},
             errors=errors,
         )
         self._ensure_forbidden_field_absence(
-            "value",
-            alias='value',
-            forbidden_by_ops={'copy', 'move', 'remove'},
+            field="value",
+            alias="value",
+            forbidden_by_ops={"copy", "move", "remove"},
             errors=errors,
         )
 
