@@ -69,13 +69,13 @@ class JSONPatchOperation(BaseModel):
         self._ensure_forbidden_field_absence(
             "from_",
             alias='from',
-            forbidden_by_ops={'add', 'replace', 'test'},
+            forbidden_by_ops={'add', 'remove', 'replace', 'test'},
             errors=errors,
         )
         self._ensure_forbidden_field_absence(
             "value",
             alias='value',
-            forbidden_by_ops={'copy', 'move'},
+            forbidden_by_ops={'copy', 'move', 'remove'},
             errors=errors,
         )
 
