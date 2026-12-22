@@ -1,6 +1,6 @@
 """Test FHIR interactions"""
 
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Iterator
 from functools import partial
 from inspect import iscoroutinefunction
 from typing import Any, cast
@@ -212,29 +212,6 @@ def test_update_id_mismatch(client: TestClient, patient_id: str) -> None:
     )
 
 
-def test_patch(client: TestClient, patient_id: str) -> None:
-    """Test FHIR patch interaction."""
-    content = [{"op": "replace", "path": "/name/0/given/0", "value": "Frodo"}]
-    patch_response = client.patch(f"/Patient/{patient_id}", json=content)
-
-    assert_expected_response(patch_response, status.HTTP_200_OK)
-
-    read_response = client.get(f"/Patient/{patient_id}")
-
-    assert_expected_response(
-        read_response,
-        status.HTTP_200_OK,
-        content={
-            "resourceType": "Patient",
-            "id": patient_id,
-            "name": [{"family": "Baggins", "given": ["Frodo"]}],
-        },
-    )
-
-    content = [{"op": "replace", "path": "/name/0/given/0", "value": "Bilbo"}]
-    client.patch(f"/Patient/{patient_id}", json=content)
-
-
 def test_patch_falsy_value_and_remove(client: TestClient, patient_id: str) -> None:
     """Test FHIR patch interaction with a falsy value and a remove operation."""
     add_response = client.patch(
@@ -262,34 +239,62 @@ def test_patch_falsy_value_and_remove(client: TestClient, patient_id: str) -> No
     )
 
 
-def test_patch_copy_move_and_test(client: TestClient, patient_id: str) -> None:
-    """Apply copy, move, and test operations through the FHIR patch route."""
+@pytest.fixture
+def patch_tests_patient_id(client: TestClient) -> Iterator[str]:
+    """Create a Patient for a single test and delete it afterwards."""
+    id_ = id_from_location_header(client.post("/Patient", json=resource()))
+    yield id_
+    client.delete(f"/Patient/{id_}")
+
+
+@pytest.mark.parametrize(
+    argnames="operation,expected_name",
+    argvalues=[
+        (
+            {"op": "add", "path": "/name/0/text", "value": "Bilbo Baggins"},
+            {"family": "Baggins", "given": ["Bilbo"], "text": "Bilbo Baggins"},
+        ),
+        (
+            {"op": "remove", "path": "/name/0/family"},
+            {"given": ["Bilbo"]},
+        ),
+        (
+            {"op": "replace", "path": "/name/0/given/0", "value": "Frodo"},
+            {"family": "Baggins", "given": ["Frodo"]},
+        ),
+        (
+            {"op": "copy", "from": "/name/0/family", "path": "/name/0/text"},
+            {"family": "Baggins", "given": ["Bilbo"], "text": "Baggins"},
+        ),
+        (
+            {"op": "move", "from": "/name/0/family", "path": "/name/0/text"},
+            {"given": ["Bilbo"], "text": "Baggins"},
+        ),
+        (
+            {"op": "test", "path": "/name/0/given/0", "value": "Bilbo"},
+            {"family": "Baggins", "given": ["Bilbo"]},
+        ),
+    ],
+    ids=["add", "remove", "replace", "copy", "move", "test"],
+)
+def test_patch(
+    client: TestClient,
+    patch_tests_patient_id: str,
+    operation: dict[str, str],
+    expected_name: dict[str, Any],
+) -> None:
+    """Test each JSON Patch operation individually through the FHIR patch interaction."""
     patch_response = client.patch(
-        f"/Patient/{patient_id}",
-        json=[
-            {"op": "copy", "from": "/name/0/given/0", "path": "/name/0/given/1"},
-            {"op": "replace", "path": "/name/0/given/1", "value": "Frodo"},
-            {"op": "move", "from": "/name/0/given/1", "path": "/name/0/given/0"},
-            {"op": "test", "path": "/name/0/given/1", "value": "Bilbo"},
-        ],
+        f"/Patient/{patch_tests_patient_id}", json=[operation]
     )
     assert_expected_response(patch_response, status.HTTP_200_OK)
 
-    read_response = client.get(f"/Patient/{patient_id}")
+    read_response = client.get(f"/Patient/{patch_tests_patient_id}")
     assert_expected_response(
         read_response,
         status.HTTP_200_OK,
-        content={
-            **resource(patient_id),
-            "name": [{"family": "Baggins", "given": ["Frodo", "Bilbo"]}],
-        },
+        content={**resource(patch_tests_patient_id), "name": [expected_name]},
     )
-
-    restore_response = client.patch(
-        f"/Patient/{patient_id}",
-        json=[{"op": "remove", "path": "/name/0/given/0"}],
-    )
-    assert_expected_response(restore_response, status.HTTP_200_OK)
 
 
 def test_patch_not_found(client: TestClient) -> None:

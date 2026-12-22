@@ -1,8 +1,14 @@
 import re
-from collections.abc import Iterable, MutableSequence
+from collections.abc import Container, MutableSequence
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import InitErrorDetails
 
 _PATH_PATTERN = re.compile(r"^\/(?:[^/]+\/)*[^/]+$")
@@ -16,7 +22,7 @@ class JSONPatchOperation(BaseModel):
     op: Literal["add", "remove", "replace", "move", "copy", "test"]
     from_: str | None = Field(default=None, alias="from")
     path: str
-    value: Any | None = None
+    value: Any = None
 
     model_config = {
         "extra": "forbid",
@@ -39,9 +45,9 @@ class JSONPatchOperation(BaseModel):
 
     @field_validator("from_", "path")
     @classmethod
-    def validate_json_pointers(cls, json_pointer: str) -> str:
+    def validate_json_pointers(cls, json_pointer: str | None) -> str:
         """Ensure that the from and path fields contain valid JSON Pointers."""
-        if not re.fullmatch(_PATH_PATTERN, json_pointer):
+        if json_pointer is None or not re.fullmatch(_PATH_PATTERN, json_pointer):
             raise ValueError("invalid JSON Pointer")
         return json_pointer
 
@@ -53,41 +59,62 @@ class JSONPatchOperation(BaseModel):
         """
         errors: list[InitErrorDetails] = []
 
-        for field, alias, required_by in (
-            ("from_", "from", ("move", "copy")),
-            ("value", "value", ("add", "replace", "test")),
-        ):
-            self._check_extra_field(field, alias, required_by, errors)
-            self._check_missing_field(field, alias, required_by, errors)
+        self._check_required_field(
+            field="from_",
+            alias="from",
+            required_by_ops={"copy", "move"},
+            errors=errors,
+        )
+        self._check_required_field(
+            field="value",
+            alias="value",
+            required_by_ops={"add", "replace", "test"},
+            errors=errors,
+        )
+
+        self._check_forbidden_field(
+            field="from_",
+            alias="from",
+            forbidden_by_ops={"add", "remove", "replace", "test"},
+            errors=errors,
+        )
+        self._check_forbidden_field(
+            field="value",
+            alias="value",
+            forbidden_by_ops={"copy", "move", "remove"},
+            errors=errors,
+        )
 
         if errors:
             raise ValidationError.from_exception_data(title="", line_errors=errors)
 
         return self
 
-    def _check_extra_field(
+    def _check_required_field(
         self,
         field: str,
         alias: str,
-        required_by: Iterable[str],
+        required_by_ops: Container[str],
         errors: MutableSequence[InitErrorDetails],
     ) -> None:
-        if field in self.model_fields_set and self.op not in required_by:
+        """Ensure that a required field is present."""
+        if field not in self.model_fields_set and self.op in required_by_ops:
+            errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
+
+    def _check_forbidden_field(
+        self,
+        field: str,
+        alias: str,
+        forbidden_by_ops: Container[str],
+        errors: MutableSequence[InitErrorDetails],
+    ) -> None:
+        """Ensure that a forbidden field is absent."""
+        if field in self.model_fields_set and self.op in forbidden_by_ops:
             errors.append(
                 InitErrorDetails(
                     type="extra_forbidden", loc=(alias,), input=getattr(self, field)
                 )
             )
-
-    def _check_missing_field(
-        self,
-        field: str,
-        alias: str,
-        required_by: Iterable[str],
-        errors: MutableSequence[InitErrorDetails],
-    ) -> None:
-        if field not in self.model_fields_set and self.op in required_by:
-            errors.append(InitErrorDetails(type="missing", loc=(alias,), input=None))
 
 
 JSONPatch = list[JSONPatchOperation]

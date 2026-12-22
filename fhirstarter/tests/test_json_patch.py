@@ -63,6 +63,8 @@ def test_json_patch_ops_without_value(
         {"op": "move", "from": "/name/0", "path": "/name/1", "value": False},
         {"op": "copy", "from": "/name/0", "path": "/name/1", "value": False},
         {"op": "remove", "path": "/active", "value": None},
+        {"op": "move", "from": None, "path": "/name/1"},
+        {"op": "copy", "from": None, "path": "/name/1"},
     ],
     ids=[
         "add-missing-value",
@@ -72,6 +74,8 @@ def test_json_patch_ops_without_value(
         "move-extra-value",
         "copy-extra-value",
         "remove-extra-null-value",
+        "move-null-from",
+        "copy-null-from",
     ],
 )
 def test_json_patch_invalid_value_presence(payload: dict[str, Any]) -> None:
