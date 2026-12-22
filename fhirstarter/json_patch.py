@@ -2,7 +2,13 @@ import re
 from collections.abc import Container, MutableSequence
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import InitErrorDetails
 
 _PATH_PATTERN = re.compile(r"^\/(?:[^/]+\/)*[^/]+$")
@@ -61,7 +67,7 @@ class JSONPatchOperation(BaseModel):
         )
         self._check_required_field(
             field="value",
-            alias="from",
+            alias="value",
             required_by_ops={"add", "replace", "test"},
             errors=errors,
         )
