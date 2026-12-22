@@ -45,9 +45,9 @@ class JSONPatchOperation(BaseModel):
 
     @field_validator("from_", "path")
     @classmethod
-    def validate_json_pointers(cls, json_pointer: str) -> str:
+    def validate_json_pointers(cls, json_pointer: str | None) -> str:
         """Ensure that the from and path fields contain valid JSON Pointers."""
-        if not re.fullmatch(_PATH_PATTERN, json_pointer):
+        if json_pointer is None or not re.fullmatch(_PATH_PATTERN, json_pointer):
             raise ValueError("invalid JSON Pointer")
         return json_pointer
 
